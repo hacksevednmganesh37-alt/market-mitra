@@ -108,7 +108,7 @@ def post_to_band(content: str) -> None:
 
 @app.get("/")
 def home():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "practice.html")
 
 
 @app.get("/api/markets")
