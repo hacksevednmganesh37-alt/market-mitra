@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from mitra import market, portfolio, replay, store
+from mitra import alpha_data, market, portfolio, replay, store
 from mitra.band_helper import ANALYST_NAME, DESK_NAME
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -177,3 +177,27 @@ def health():
     return {"ok": True, "room": ROOM_ID, "analyst": ANALYST_NAME, "analyst_id_set": bool(ANALYST_ID),
             "poster_key_set": bool(DESK_KEY), "agents_in_process": AGENTS_IN_PROCESS,
             "agents": AGENT_STATUS}
+
+
+@app.get("/api/historical/{symbol}")
+def historical(symbol: str):
+    if symbol.upper() not in alpha_data.SYMBOLS:
+        raise HTTPException(404, "Unsupported symbol")
+    try:
+        return alpha_data.daily(symbol.upper())
+    except PermissionError:
+        raise HTTPException(403, "Historical display awaits provider permission")
+    except Exception:
+        raise HTTPException(503, "Historical provider unavailable or quota exhausted")
+
+
+@app.get("/api/integrations")
+def integrations():
+    return {"alpha_vantage_configured": bool(os.getenv("ALPHA_VANTAGE_API_KEY")),
+            "historical_display_enabled": os.getenv("MITRA_HISTORICAL_DISPLAY_ALLOWED") == "1",
+            "gemini_configured": bool(os.getenv("GEMINI_API_KEY")),
+            "band_analyst_configured": bool(os.getenv("MITRA_ANALYST_ID") and os.getenv("MITRA_ANALYST_KEY")),
+            "band_trader_configured": bool(os.getenv("MITRA_TRADER_ID") and os.getenv("MITRA_TRADER_KEY")),
+            "band_room_explicitly_configured": bool(os.getenv("MITRA_ROOM_ID")),
+            "agents_in_process": AGENTS_IN_PROCESS,
+            "agent_states": {name: ("running" if status == "running" else "unavailable") for name, status in AGENT_STATUS.items()}}
