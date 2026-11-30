@@ -6,7 +6,7 @@
   <title>Market Mitra - AI analyst + trader agents</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
-<body>
+<body class="standalone-band">
   <header class="top">
     <div class="brand">
       <span class="logo">₹</span>
@@ -18,8 +18,9 @@
     <span class="paper">PAPER TRADING · NO REAL MONEY</span>
   </header>
 
-  <main>
-    <section class="card"><a href="/"><strong>Buy or sell a stock manually →</strong></a></section>
+  <main class="band-desk">
+    <section class="card"><a href="/#market-watch"><strong>Open Market Mitra trading workspace →</strong></a></section>
+    <!-- BAND panel start -->
     <section class="card" id="form-card">
       <h2>Run the agents</h2>
       <p class="hint">The Market Analyst reads daily market prices, indicators and news. The Market Trader decides, then hard risk rules approve or veto each trade.</p>
@@ -123,6 +124,7 @@
         <button id="reset" class="ghost danger">Reset this portfolio</button>
       </p>
     </section>
+    <!-- BAND panel end -->
   </main>
 
   <footer>

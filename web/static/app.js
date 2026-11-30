@@ -111,6 +111,7 @@ function startWatching(id) {
   $("log").innerHTML = ""; shown = 0;
   $("pulse").classList.remove("done");
   history.replaceState(null, "", `?run=${id}`);  // a refresh keeps the result
+  if (document.getElementById("band-analysis")) $("live-card").scrollIntoView({ behavior: "smooth" });
   poll(id);
 }
 
@@ -142,7 +143,7 @@ async function poll(id) {
   if (r.status === "error") {
     const li = make("li", "error", r.error || "Something went wrong.");
     const again = make("a", "", "Try again");
-    again.href = location.pathname;
+    again.href = location.pathname + (document.getElementById("band-analysis") ? "#band-analysis" : "");
     li.append(again);
     $("log").append(li);
     $("pulse").classList.add("done");
@@ -320,7 +321,7 @@ function renderReplay(rp) {
     box.append(ul);
     $("rp-days").append(box);
   }
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  (document.getElementById("band-analysis") || document.querySelector("main")).scrollIntoView({ behavior: "smooth" });
 }
 
 $("replay-go").addEventListener("click", async () => {
@@ -351,7 +352,7 @@ $("rp-back").addEventListener("click", () => {
 $("again").addEventListener("click", () => {
   history.replaceState(null, "", location.pathname);
   $("result").hidden = true; $("live-card").hidden = true; $("form-card").hidden = false;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  (document.getElementById("band-analysis") || document.querySelector("main")).scrollIntoView({ behavior: "smooth" });
 });
 
 $("reset").addEventListener("click", async () => {

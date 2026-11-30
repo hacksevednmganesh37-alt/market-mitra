@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -108,7 +108,31 @@ def post_to_band(content: str) -> None:
 
 @app.get("/")
 def home():
-    return FileResponse(STATIC / "practice.html")
+    practice = (STATIC / "practice.html").read_text(encoding="utf-8")
+    agent_page = (STATIC / "index.html").read_text(encoding="utf-8")
+    agent_panel = agent_page.split("<!-- BAND panel start -->", 1)[1].split(
+        "<!-- BAND panel end -->", 1
+    )[0]
+    navigation = (
+        '<nav class="desk-nav" aria-label="Workspace">'
+        '<a href="#market-watch">Buy &amp; sell</a>'
+        '<a href="#band-analysis">BAND analysis</a>'
+        '</nav>'
+    )
+    analysis = (
+        '<section id="band-analysis" class="band-desk" aria-labelledby="band-title">'
+        '<div><h2 id="band-title">BAND analysis</h2>'
+        '<p class="hint">The Analyst and Trader use market data here. '
+        'Their simulated orders are recorded in the BAND portfolio. '
+        'Manual Buy and Sell use the practice account above.</p></div>'
+        f'{agent_panel}</section>'
+        '<script type="module" src="/static/app.js?v=workspace"></script>'
+    )
+    return HTMLResponse(
+        practice.replace("<!-- BAND navigation -->", navigation)
+        .replace("<!-- BAND analysis -->", analysis)
+        .replace("<!-- BAND stylesheet -->", '<link rel="stylesheet" href="/static/style.css?v=workspace">')
+    )
 
 
 @app.get("/api/markets")
