@@ -3,9 +3,33 @@
 Lets a beginner (or a judge) see a month of agent trading in seconds, using real past prices.
 Replay uses price data only (no news, no AI calls), so it is fast and free to run any time.
 """
+import json
+from datetime import timedelta
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+
 import pandas as pd
 
 from mitra import lessons, market, portfolio, store, trader
+
+
+def nse_history(ticker, benchmark_day):
+    symbol = quote(ticker.removesuffix(".NS"), safe="")
+    params = urlencode({"from": str(benchmark_day - timedelta(days=210)), "to": str(benchmark_day)})
+    request = Request(f"https://api.tejhq.dev/v1/ohlcv/nse/{symbol}?{params}",
+                      headers={"Accept": "application/json", "User-Agent": "MarketMitra/1.0"})
+    with urlopen(request, timeout=5) as response:
+        payload = json.load(response)
+    rows = payload if isinstance(payload, list) else payload.get("rows", payload.get("data", []))
+    frame = pd.DataFrame(rows)
+    if "series" in frame:
+        frame = frame.loc[frame["series"] == "EQ"].copy()
+    frame.index = pd.to_datetime(frame["date"])
+    frame = frame.rename(columns=str.title)[["Open", "High", "Low", "Close", "Volume"]]
+    frame = frame.apply(pd.to_numeric).dropna().sort_index()
+    if len(frame) < 90 or frame.index[-1].date() != benchmark_day or frame.index.has_duplicates:
+        raise ValueError("Incomplete daily history")
+    return frame
 
 
 def cut(df: pd.DataFrame, day) -> pd.DataFrame:
@@ -16,15 +40,25 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
            capital: float | None = None) -> dict:
     cfg = market.MARKETS[market_code]
     capital = capital or portfolio.DEFAULT_CAPITAL[market_code]
+    bench = market.history(cfg["benchmark"])
+    end_day = bench.index[-1].date()
+    sources = {}
     data = {}
     for t in tickers:
         try:
+            if market_code == "IN":
+                try:
+                    data[t] = nse_history(t, end_day)
+                    sources[t] = "TejHQ · unadjusted closing prices"
+                    continue
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
             data[t] = market.history(t)
+            sources[t] = "Yahoo Finance · adjusted prices"
         except Exception:
             continue
     if not data:
         raise RuntimeError("Could not load prices for any of the selected assets.")
-    bench = market.history(cfg["benchmark"])
     # strip timezones so days from different exchanges line up
     data = {t: df.tz_localize(None) if df.index.tz is not None else df for t, df in data.items()}
     bench = bench.tz_localize(None) if bench.index.tz is not None else bench
@@ -46,7 +80,7 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
             continue
         start = float(before["Close"].iloc[-1])
         end = float(window["Close"].iloc[-1])
-        performance.append({"ticker": ticker, "return_pct": round((end / start - 1) * 100, 2)})
+        performance.append({"ticker": ticker, "source": sources[ticker], "return_pct": round((end / start - 1) * 100, 2)})
 
     p = portfolio.new(market_code, capital)
     p["start_benchmark"] = float(cut(bench, start_day)["Close"].iloc[-1])

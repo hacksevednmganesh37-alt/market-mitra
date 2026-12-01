@@ -299,7 +299,7 @@ function renderReplay(rp) {
     { values: rp.days.map(d => d.return_pct), color: "#f5b942" },
     { values: rp.days.map(d => d.benchmark_return_pct), color: "#6aa7ff" },
   ], rp.days.map(d => d.date.slice(5))));
-  $("asset-returns").textContent = (rp.performance || []).map(asset => asset.ticker + " " + signed(asset.return_pct)).join(" · ");
+  $("asset-returns").textContent = (rp.performance || []).map(asset => asset.ticker + " " + signed(asset.return_pct) + (asset.source ? " (" + asset.source + ")" : "")).join(" · ");
   $("rp-days").innerHTML = "";
   for (const d of rp.days) {
     const box = make("div", "day");
