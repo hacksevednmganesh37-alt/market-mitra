@@ -41,7 +41,8 @@
             <label><input type="radio" name="risk" value="high" />High <small>max 30% per trade</small></label>
           </div>
         </fieldset>
-        <div class="buttons">
+        <fieldset><legend>Monthly replay data</legend><select id="replay-source" aria-label="Replay data source"><option value="auto">Latest available session (automatic)</option><option value="tejhq">TejHQ exchange closing prices</option><option value="yahoo">Yahoo Finance adjusted prices</option></select><small id="coverage" role="status"></small></fieldset>
+        <strong id="selection" aria-live="polite"></strong><div class="buttons">
           <button type="submit" id="go">Run the agents (live)</button>
           <button type="button" id="replay-go" class="ghost">⏪ Replay past month</button>
         </div>
@@ -61,7 +62,7 @@
     <section class="card" id="replay-card" hidden>
       <p class="code" id="rp-market"></p>
       <h2 id="rp-head"></h2>
-      <p class="meta" id="rp-meta"></p>
+      <p class="meta" id="rp-meta"></p><h3>Why the returns differ</h3><p id="return-story"></p>
       <h3>Asset returns this month</h3><p id="asset-returns"></p><div class="chart" id="rp-chart"></div>
       <p class="legend"><span class="sw mine"></span> Market Mitra portfolio <span class="sw bench"></span> <span id="rp-bench-name">benchmark</span></p>
       <h3>Day by day</h3>
@@ -131,6 +132,6 @@
     Built by Mitra Desk + Market Analyst + Market Trader talking on BAND, powered by Gemini and Yahoo Finance prices.
     Simulated trades for learning only. Not investment advice.
   </footer>
-  <script src="/static/app.js?v=month"></script>
+  <script src="/static/app.js?v=selection2"></script>
 </body>
 </html>

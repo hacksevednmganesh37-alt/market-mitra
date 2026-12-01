@@ -83,6 +83,10 @@ class RunRequest(BaseModel):
     risk: str = Field(default="medium", pattern="^(low|medium|high)$")
 
 
+class ReplayRequest(RunRequest):
+    source: str = Field(default="auto", pattern="^(auto|tejhq|yahoo)$")
+
+
 class ResetRequest(BaseModel):
     capital: float | None = Field(default=None, gt=0, le=1e9)
 
@@ -172,14 +176,34 @@ def create_run(r: RunRequest):
     return {"id": req_id}
 
 
+@app.post("/api/replay/coverage")
+def replay_coverage(r: ReplayRequest):
+    from concurrent.futures import ThreadPoolExecutor
+    cfg = market.MARKETS[r.market]
+    selected = [ticker for ticker in cfg["watchlist"] if ticker in r.tickers]
+    if not selected:
+        return {"sources": []}
+    cutoff = market.history(cfg["benchmark"]).index[-1].date()
+
+    def coverage(ticker):
+        try:
+            frame, label = replay.replay_history(ticker, r.market, r.source, cutoff)
+            return {"source": label, "through": str(min(cutoff, frame.index[-1].date()))}
+        except Exception:
+            return {"source": "Unavailable: " + ticker, "through": None}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return {"sources": list(pool.map(coverage, selected))}
+
+
 @app.post("/api/replay")
-def run_replay(r: RunRequest):
+def run_replay(r: ReplayRequest):
     """Replay the past calendar month with the same scoring, trader rules and risk rules (prices only)."""
     cfg = market.MARKETS[r.market]
     allowed = set(cfg["watchlist"])
     tickers = [t for t in dict.fromkeys(x.strip().upper() for x in r.tickers) if t in allowed] or cfg["watchlist"]
     try:
-        return replay.replay(r.market, tickers, r.risk)
+        return replay.replay(r.market, tickers, r.risk, source=r.source)
     except Exception as err:
         raise HTTPException(502, f"Replay failed: {err}")
 
