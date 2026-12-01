@@ -60,7 +60,7 @@ Open positions are closed automatically when their stop-loss or target is hit.
 ## Two ways to use it
 - **Live run**: the Analyst and Trader talk on BAND with today's prices and news (about 2 minutes). Trades go into a paper portfolio
   (₹50,000 for NSE, $10,000 for US stocks and crypto). On the free demo host the portfolio starts fresh whenever the app restarts.
-- **⏪ Replay last 7 days**: the same scoring, trader rules and risk rules played day by day over the last 7 trading days with
+- **⏪ Replay past month**: the same scoring, trader rules and risk rules played day by day over the past month with
   real past prices. A beginner sees a whole week of decisions, lessons and profit/loss vs the index in seconds.
 
 ## What makes it different

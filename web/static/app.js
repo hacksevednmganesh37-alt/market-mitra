@@ -299,6 +299,7 @@ function renderReplay(rp) {
     { values: rp.days.map(d => d.return_pct), color: "#f5b942" },
     { values: rp.days.map(d => d.benchmark_return_pct), color: "#6aa7ff" },
   ], rp.days.map(d => d.date.slice(5))));
+  $("asset-returns").textContent = (rp.performance || []).map(asset => asset.ticker + " " + signed(asset.return_pct)).join(" · ");
   $("rp-days").innerHTML = "";
   for (const d of rp.days) {
     const box = make("div", "day");
@@ -328,7 +329,7 @@ $("replay-go").addEventListener("click", async () => {
   $("form-error").hidden = true;
   const tickers = [...document.querySelectorAll("#tickers input:checked")].map(b => b.value);
   if (!tickers.length) { $("form-error").textContent = "Pick at least one asset."; $("form-error").hidden = false; return; }
-  $("replay-go").disabled = true; $("replay-go").textContent = "Replaying the last 7 days...";
+  $("replay-go").disabled = true; $("replay-go").textContent = "Replaying the past month...";
   try {
     const res = await fetch("/api/replay", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -341,7 +342,7 @@ $("replay-go").addEventListener("click", async () => {
   } catch (err) {
     $("form-error").textContent = err.message; $("form-error").hidden = false;
   } finally {
-    $("replay-go").disabled = false; $("replay-go").textContent = "⏪ Replay last 7 days";
+    $("replay-go").disabled = false; $("replay-go").textContent = "⏪ Replay past month";
   }
 });
 

@@ -1,6 +1,6 @@
 """Replay: run the Analyst's scoring + the Trader's rules + the risk rules over the last N trading days.
 
-Lets a beginner (or a judge) see a whole week of agent trading in seconds, using real past prices.
+Lets a beginner (or a judge) see a month of agent trading in seconds, using real past prices.
 Replay uses price data only (no news, no AI calls), so it is fast and free to run any time.
 """
 import pandas as pd
@@ -12,7 +12,7 @@ def cut(df: pd.DataFrame, day) -> pd.DataFrame:
     return df[df.index.normalize() <= day]
 
 
-def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int = 7,
+def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int | None = None,
            capital: float | None = None) -> dict:
     cfg = market.MARKETS[market_code]
     capital = capital or portfolio.DEFAULT_CAPITAL[market_code]
@@ -30,10 +30,23 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
     bench = bench.tz_localize(None) if bench.index.tz is not None else bench
 
     all_days = sorted(bench.index.normalize().unique())
-    if len(all_days) < days + 60:
-        days = max(1, min(days, len(all_days) - 60))
-    play_days = all_days[-days:]
-    start_day = all_days[-days - 1]
+    if len(all_days) < 2:
+        raise ValueError("Insufficient benchmark history")
+    cutoff = all_days[-1] - pd.DateOffset(months=1)
+    play_days = [day for day in all_days if day > cutoff] if days is None else all_days[-days:]
+    earlier = [day for day in all_days if day < play_days[0]]
+    if not earlier:
+        raise ValueError("Insufficient history before the replay window")
+    start_day = earlier[-1]
+    performance = []
+    for ticker, frame in data.items():
+        before = cut(frame, start_day)
+        window = frame.loc[(frame.index > start_day) & (frame.index <= play_days[-1])]
+        if before.empty or window.empty:
+            continue
+        start = float(before["Close"].iloc[-1])
+        end = float(window["Close"].iloc[-1])
+        performance.append({"ticker": ticker, "return_pct": round((end / start - 1) * 100, 2)})
 
     p = portfolio.new(market_code, capital)
     p["start_benchmark"] = float(cut(bench, start_day)["Close"].iloc[-1])
@@ -85,4 +98,4 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
     sc = portfolio.scorecard(p, last_prices, timeline[-1]["benchmark_price"] if timeline else None)
     return {"market": market_code, "market_name": cfg["name"], "currency": cfg["currency"],
             "benchmark_name": cfg["benchmark_name"], "risk": risk, "capital": capital,
-            "days": timeline, "scorecard": sc, "created": store.now()}
+            "performance": performance, "days": timeline, "scorecard": sc, "created": store.now()}

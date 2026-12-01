@@ -19,10 +19,10 @@
   </header>
 
   <main class="band-desk">
-    <section class="card"><a href="/#market-watch"><strong>Open Market Mitra trading workspace →</strong></a></section>
+    <section class="card"><a href="/#market-watch"><strong>← Manual trading</strong></a></section>
     <!-- BAND panel start -->
     <section class="card" id="form-card">
-      <h2>Run the agents</h2>
+      <h2>BAND analysis</h2>
       <p class="hint">The Market Analyst reads daily market prices, indicators and news. The Market Trader decides, then hard risk rules approve or veto each trade.</p>
       <form id="run-form">
         <fieldset>
@@ -43,10 +43,10 @@
         </fieldset>
         <div class="buttons">
           <button type="submit" id="go">Run the agents (live)</button>
-          <button type="button" id="replay-go" class="ghost">⏪ Replay last 7 days</button>
+          <button type="button" id="replay-go" class="ghost">⏪ Replay past month</button>
         </div>
         <p class="hint small">Live: the Analyst and Trader talk on BAND using today's prices and news (about 2 minutes).
-          Replay: the same scoring and risk rules played over the last 7 trading days with real past prices, in seconds.</p>
+          Replay: the same scoring and risk rules played over the past month with real past prices, in seconds.</p>
         <p class="error" id="form-error" hidden></p>
         <p class="hint small" id="capital-note"></p>
       </form>
@@ -62,7 +62,7 @@
       <p class="code" id="rp-market"></p>
       <h2 id="rp-head"></h2>
       <p class="meta" id="rp-meta"></p>
-      <div class="chart" id="rp-chart"></div>
+      <h3>Asset returns this month</h3><p id="asset-returns"></p><div class="chart" id="rp-chart"></div>
       <p class="legend"><span class="sw mine"></span> Market Mitra portfolio <span class="sw bench"></span> <span id="rp-bench-name">benchmark</span></p>
       <h3>Day by day</h3>
       <div id="rp-days"></div>
@@ -131,6 +131,6 @@
     Built by Mitra Desk + Market Analyst + Market Trader talking on BAND, powered by Gemini and Yahoo Finance prices.
     Simulated trades for learning only. Not investment advice.
   </footer>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=month"></script>
 </body>
 </html>

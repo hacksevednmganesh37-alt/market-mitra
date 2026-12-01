@@ -12,11 +12,13 @@ import os
 import urllib.error
 import urllib.request
 import uuid
+import time
+from threading import Lock
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -107,32 +109,43 @@ def post_to_band(content: str) -> None:
 
 
 @app.get("/")
-def home():
-    practice = (STATIC / "practice.html").read_text(encoding="utf-8")
-    agent_page = (STATIC / "index.html").read_text(encoding="utf-8")
-    agent_panel = agent_page.split("<!-- BAND panel start -->", 1)[1].split(
-        "<!-- BAND panel end -->", 1
-    )[0]
-    navigation = (
-        '<nav class="desk-nav" aria-label="Workspace">'
-        '<a href="#market-watch">Buy &amp; sell</a>'
-        '<a href="#band-analysis">BAND analysis</a>'
-        '</nav>'
-    )
-    analysis = (
-        '<section id="band-analysis" class="band-desk" aria-labelledby="band-title">'
-        '<div><h2 id="band-title">BAND analysis</h2>'
-        '<p class="hint">The Analyst and Trader use market data here. '
-        'Their simulated orders are recorded in the BAND portfolio. '
-        'Manual Buy and Sell use the practice account above.</p></div>'
-        f'{agent_panel}</section>'
-        '<script type="module" src="/static/app.js?v=workspace"></script>'
-    )
-    return HTMLResponse(
-        practice.replace("<!-- BAND navigation -->", navigation)
-        .replace("<!-- BAND analysis -->", analysis)
-        .replace("<!-- BAND stylesheet -->", '<link rel="stylesheet" href="/static/style.css?v=workspace">')
-    )
+def home(run: str | None = None):
+    if run:
+        return RedirectResponse("/analysis?" + urllib.parse.urlencode({"run": run}))
+    return FileResponse(STATIC / "practice.html")
+
+
+@app.get("/analysis")
+def analysis():
+    return FileResponse(STATIC / "index.html")
+
+
+_quote_cache = {}
+_quote_lock = Lock()
+
+
+@app.get("/api/quote/{symbol}")
+def quote(symbol: str):
+    ticker = symbol.upper() + ".NS"
+    if ticker not in market.MARKETS["IN"]["watchlist"]:
+        raise HTTPException(404, "Unknown instrument")
+    import yfinance as yf
+    with _quote_lock:
+        cached = _quote_cache.get(ticker)
+        if cached and time.monotonic() - cached[0] < 60:
+            return cached[1]
+    try:
+        bars = yf.Ticker(ticker).history(period="5d", interval="5m").dropna(subset=["Close"])
+        last = bars.index[-1]
+        prior = bars.loc[bars.index.date < last.date(), "Close"].iloc[-1]
+        price = float(bars["Close"].iloc[-1])
+        result = {"price": price, "change": round((price / float(prior) - 1) * 100, 2),
+                  "as_of": last.isoformat()}
+    except Exception:
+        raise HTTPException(503, "Market quote temporarily unavailable")
+    with _quote_lock:
+        _quote_cache[ticker] = (time.monotonic(), result)
+    return result
 
 
 @app.get("/api/markets")
@@ -161,7 +174,7 @@ def create_run(r: RunRequest):
 
 @app.post("/api/replay")
 def run_replay(r: RunRequest):
-    """Replay the last 7 trading days with the same scoring, trader rules and risk rules (prices only)."""
+    """Replay the past calendar month with the same scoring, trader rules and risk rules (prices only)."""
     cfg = market.MARKETS[r.market]
     allowed = set(cfg["watchlist"])
     tickers = [t for t in dict.fromkeys(x.strip().upper() for x in r.tickers) if t in allowed] or cfg["watchlist"]
