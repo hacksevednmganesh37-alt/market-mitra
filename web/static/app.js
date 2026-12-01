@@ -40,6 +40,35 @@ function selectedMarket() {
   return markets.find(m => m.code === (r ? r.value : "IN")) || markets[0];
 }
 
+let coverageVersion = 0;
+let coverageTimer;
+function updateSelection() {
+  const market = selectedMarket();
+  if (!market) return;
+  const tickers = [...document.querySelectorAll("#tickers input:checked")].map(box => box.value);
+  const risk = document.querySelector('input[name="risk"]:checked').value;
+  const source = $("replay-source");
+  source.disabled = market.code !== "IN";
+  if (source.disabled) source.value = "yahoo";
+  $("selection").textContent = [tickers.map(short).join(", ") || "Choose assets", risk + " risk", "past month"].join(" · ");
+  $("replay-go").textContent = "Replay " + tickers.length + (tickers.length === 1 ? " asset" : " assets") + " · past month";
+  const version = ++coverageVersion;
+  clearTimeout(coverageTimer);
+  $("coverage").textContent = tickers.length ? "Checking latest sessions…" : "";
+  if (!tickers.length) return;
+  coverageTimer = setTimeout(async () => {
+    try {
+      const response = await fetch("/api/replay/coverage", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({market:market.code, tickers, source:source.value})});
+      if (!response.ok) throw new Error();
+      const {sources} = await response.json();
+      if (version === coverageVersion) $("coverage").textContent = [...new Set(sources.map(s => s.source + (s.through ? " through " + s.through : "")))].join(" · ");
+    } catch {
+      if (version === coverageVersion) $("coverage").textContent = "Coverage preview unavailable.";
+    }
+  }, 350);
+}
+$("run-form").addEventListener("change", updateSelection);
 function showTickers() {
   const m = selectedMarket();
   $("tickers").innerHTML = "";
@@ -49,6 +78,8 @@ function showTickers() {
     lab.append(box, document.createTextNode(short(t)));
     $("tickers").append(lab);
   }
+  if (m.code === "IN" && $("replay-source").disabled) $("replay-source").value = "auto";
+  updateSelection();
   $("toggle-all").textContent = "select none";
   $("capital-note").textContent = `Paper portfolio starts with ${money(m.currency, m.capital, 0)} virtual money. ` +
     `Results are compared with ${m.benchmark}.`;
@@ -71,6 +102,7 @@ $("toggle-all").addEventListener("click", () => {
   const boxes = [...document.querySelectorAll("#tickers input")];
   const anyOn = boxes.some(b => b.checked);
   boxes.forEach(b => { b.checked = !anyOn; });
+  updateSelection();
   $("toggle-all").textContent = anyOn ? "select all" : "select none";
 });
 
@@ -293,6 +325,12 @@ function renderReplay(rp) {
   $("rp-meta").textContent = `Agent portfolio ${signed(mine)} vs ${rp.benchmark_name} ${signed(bench)} · ` +
     `${sc.positions.length} open positions · ${sc.closed_trades} closed trades` +
     (sc.win_rate === null ? "" : ` · win rate ${sc.win_rate}%`) + ". Prices only (no news) in replay.";
+  const buys = rp.days.flatMap(day => day.trades.filter(t => t.side === "BUY").map(t => ({...t, date: day.date})));
+  const first = buys[0];
+  const entry = first ? "First purchase: " + first.date + ", " + first.qty + " " + short(first.ticker) +
+    " at " + money(cur, first.price) + " (" + money(cur, first.qty * first.price) + " invested)." : "The strategy made no purchases.";
+  $("return-story").textContent = entry + " Ending cash: " + money(cur, rp.ending_cash) +
+    ". Asset returns cover the full month. Portfolio return includes cash and the time each position was held.";
   $("rp-bench-name").textContent = rp.benchmark_name;
   $("rp-chart").innerHTML = "";
   $("rp-chart").append(lineChart([
@@ -334,7 +372,7 @@ $("replay-go").addEventListener("click", async () => {
     const res = await fetch("/api/replay", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ market: selectedMarket().code, tickers,
-        risk: document.querySelector('input[name="risk"]:checked').value }),
+        source: $("replay-source").value, risk: document.querySelector('input[name="risk"]:checked').value }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Replay failed");
@@ -342,7 +380,7 @@ $("replay-go").addEventListener("click", async () => {
   } catch (err) {
     $("form-error").textContent = err.message; $("form-error").hidden = false;
   } finally {
-    $("replay-go").disabled = false; $("replay-go").textContent = "⏪ Replay past month";
+    $("replay-go").disabled = false; updateSelection();
   }
 });
 

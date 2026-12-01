@@ -27,9 +27,21 @@ def nse_history(ticker, benchmark_day):
     frame.index = pd.to_datetime(frame["date"])
     frame = frame.rename(columns=str.title)[["Open", "High", "Low", "Close", "Volume"]]
     frame = frame.apply(pd.to_numeric).dropna().sort_index()
-    if len(frame) < 90 or frame.index[-1].date() != benchmark_day or frame.index.has_duplicates:
+    if len(frame) < 90 or frame.index.has_duplicates:
         raise ValueError("Incomplete daily history")
     return frame
+
+
+def replay_history(ticker, market_code, source, end_day):
+    if market_code == "IN" and source != "yahoo":
+        try:
+            frame = nse_history(ticker, end_day)
+            if source == "tejhq" or frame.index[-1].date() == end_day:
+                return frame, "TejHQ · unadjusted closing prices"
+        except (OSError, ValueError, KeyError, TypeError):
+            if source == "tejhq":
+                raise
+    return market.history(ticker), "Yahoo Finance · adjusted prices"
 
 
 def cut(df: pd.DataFrame, day) -> pd.DataFrame:
@@ -37,7 +49,7 @@ def cut(df: pd.DataFrame, day) -> pd.DataFrame:
 
 
 def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int | None = None,
-           capital: float | None = None) -> dict:
+           capital: float | None = None, source: str = "auto") -> dict:
     cfg = market.MARKETS[market_code]
     capital = capital or portfolio.DEFAULT_CAPITAL[market_code]
     bench = market.history(cfg["benchmark"])
@@ -46,16 +58,10 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
     data = {}
     for t in tickers:
         try:
-            if market_code == "IN":
-                try:
-                    data[t] = nse_history(t, end_day)
-                    sources[t] = "TejHQ · unadjusted closing prices"
-                    continue
-                except (OSError, ValueError, KeyError, TypeError):
-                    pass
-            data[t] = market.history(t)
-            sources[t] = "Yahoo Finance · adjusted prices"
+            data[t], sources[t] = replay_history(t, market_code, source, end_day)
         except Exception:
+            if source != "auto":
+                raise ValueError(f"Selected source has no usable history for {t}")
             continue
     if not data:
         raise RuntimeError("Could not load prices for any of the selected assets.")
@@ -63,6 +69,9 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
     data = {t: df.tz_localize(None) if df.index.tz is not None else df for t, df in data.items()}
     bench = bench.tz_localize(None) if bench.index.tz is not None else bench
 
+    common_end = min(frame.index[-1] for frame in data.values())
+    bench = cut(bench, common_end)
+    data = {ticker: cut(frame, bench.index[-1]) for ticker, frame in data.items()}
     all_days = sorted(bench.index.normalize().unique())
     if len(all_days) < 2:
         raise ValueError("Insufficient benchmark history")
@@ -132,4 +141,4 @@ def replay(market_code: str, tickers: list[str], risk: str = "medium", days: int
     sc = portfolio.scorecard(p, last_prices, timeline[-1]["benchmark_price"] if timeline else None)
     return {"market": market_code, "market_name": cfg["name"], "currency": cfg["currency"],
             "benchmark_name": cfg["benchmark_name"], "risk": risk, "capital": capital,
-            "performance": performance, "days": timeline, "scorecard": sc, "created": store.now()}
+            "ending_cash": p["cash"], "performance": performance, "days": timeline, "scorecard": sc, "created": store.now()}
